@@ -1,0 +1,40 @@
+[*] GTKWave save file for sim/out/wave.vcd  (gtkwave sim/out/wave.vcd sim/wave.gtkw)
+[dumpfile] "out/wave.vcd"
+[timestart] 0
+@28
+tb_attn_top.clk
+tb_attn_top.dut.u_core.start
+tb_attn_top.dut.u_core.busy
+tb_attn_top.dut.u_core.done
+@200
+-Stage A
+@28
+tb_attn_top.dut.u_core.u_stage_a.q_re
+tb_attn_top.dut.u_core.u_stage_a.k_re
+@22
+tb_attn_top.dut.u_core.u_stage_a.k_raddr[5:0]
+@28
+tb_attn_top.dut.u_core.u_stage_a.sb_we
+@24
+tb_attn_top.dut.u_core.u_stage_a.sb_wdata[20:0]
+@28
+tb_attn_top.dut.u_core.u_stage_a.row_done
+@22
+tb_attn_top.dut.u_core.bank_full[1:0]
+@200
+-Stage B
+@28
+tb_attn_top.dut.u_core.u_stage_b.sb_re
+@22
+tb_attn_top.dut.u_core.u_stage_b.e6[15:0]
+@28
+tb_attn_top.dut.u_core.u_stage_b.hand_valid
+@24
+tb_attn_top.dut.u_core.u_stage_b.hand_sum[21:0]
+@200
+-Stage C
+@28
+tb_attn_top.dut.u_core.u_stage_c.busy
+tb_attn_top.dut.u_core.u_stage_c.o_we
+@22
+tb_attn_top.dut.u_core.u_stage_c.o_wdata[31:0]

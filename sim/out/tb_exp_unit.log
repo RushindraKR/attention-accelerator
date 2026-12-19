@@ -1,0 +1,5 @@
+$ vvp -n /home/user/attn/sim/out/tb_exp_unit
+tb_exp_unit: 256/256 ROM entries PASS
+/home/user/attn/tb/tb_exp_unit.sv:35: $finish called at 256000 (1ps)
+
+[exit 0, 0.0s]

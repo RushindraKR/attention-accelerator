@@ -1,0 +1,7 @@
+*.vcd
+__pycache__/
+*.pyc
+sim/build/
+obj_dir/
+*.aux
+*.log.tmp

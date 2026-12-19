@@ -1,0 +1,252 @@
+
+14. Printing statistics.
+
+=== $paramod$0938a554ebef5c5001d7bcd126818826cbd81f6b\attn_recip_div ===
+
+   Number of wires:                313
+   Number of wire bits:            507
+   Number of public wires:          12
+   Number of public wire bits:     154
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                432
+     $_AND_                        129
+     $_DFFE_PN0P_                   77
+     $_DFF_PN0_                      2
+     $_MUX_                         24
+     $_NAND_                        94
+     $_NOR_                         32
+     $_NOT_                         30
+     $_OR_                          18
+     $_XNOR_                        16
+     $_XOR_                         10
+
+   Estimated number of transistors:       2046+
+
+=== $paramod$0f867ca85676f1ee55324975ec305167c02e2d4c\attn_sram_1r1w ===
+
+   Number of wires:              17434
+   Number of wire bits:          33415
+   Number of public wires:         519
+   Number of public wire bits:   16469
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:              33362
+     $_AND_                        571
+     $_DFFE_PP_                  16416
+     $_MUX_                      16352
+     $_NAND_                         2
+     $_NOR_                         14
+     $_NOT_                          5
+     $_OR_                           2
+
+   Estimated number of transistors:     199736+
+
+=== $paramod$54cd49ee8c6d1ae0d7536cc7441d0bf9bfb94d67\attn_sram_1r1w ===
+
+   Number of wires:               2959
+   Number of wire bits:           5591
+   Number of public wires:         135
+   Number of public wire bits:    2747
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:               5553
+     $_AND_                        157
+     $_DFFE_PP_                   2709
+     $_MUX_                       2667
+     $_NAND_                         2
+     $_NOR_                         12
+     $_NOT_                          4
+     $_OR_                           2
+
+   Estimated number of transistors:      33022+
+
+=== $paramod$65d6820f399a3cfd62aba136859ccb334b8942da\attn_sram_row ===
+
+   Number of wires:              16759
+   Number of wire bits:          33887
+   Number of public wires:          72
+   Number of public wire bits:   16690
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:              33837
+     $_AND_                        589
+     $_DFFE_PP_                  16640
+     $_MUX_                      16128
+     $_NAND_                        68
+     $_NOR_                        273
+     $_NOT_                          7
+     $_OR_                         132
+
+   Estimated number of transistors:     199240+
+
+=== $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_normalizer ===
+
+   Number of wires:              25169
+   Number of wire bits:          27731
+   Number of public wires:          30
+   Number of public wire bits:    2336
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:              26354
+     $_AND_                       4330
+     $_DFFE_PN0P_                   38
+     $_DFFE_PP_                   1038
+     $_DFF_PN0_                      2
+     $_MUX_                       3065
+     $_NAND_                     10145
+     $_NOR_                        106
+     $_NOT_                         61
+     $_OR_                         895
+     $_SDFFCE_PP0P_                  4
+     $_SDFFCE_PP1P_                 28
+     $_XNOR_                       286
+     $_XOR_                       6355
+     $paramod$0938a554ebef5c5001d7bcd126818826cbd81f6b\attn_recip_div      1
+
+   Estimated number of transistors:     188948+
+
+=== $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_score_engine ===
+
+   Number of wires:              15768
+   Number of wire bits:          21735
+   Number of public wires:         142
+   Number of public wire bits:    2753
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:              16857
+     $_AND_                       2987
+     $_DFFE_PN0P_                  341
+     $_DFFE_PN1P_                    1
+     $_DFFE_PP_                    512
+     $_DFF_PN0_                     30
+     $_DFF_PN1_                      1
+     $_MUX_                         66
+     $_NAND_                      6819
+     $_NOR_                         78
+     $_NOT_                        293
+     $_OR_                         290
+     $_XNOR_                       552
+     $_XOR_                       4887
+
+   Estimated number of transistors:     113896+
+
+=== $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_softmax_pv ===
+
+   Number of wires:              30212
+   Number of wire bits:          35261
+   Number of public wires:         122
+   Number of public wire bits:    4884
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:              33643
+     $_AND_                       6972
+     $_DFFE_PN0P_                   97
+     $_DFFE_PP_                   2347
+     $_MUX_                        226
+     $_NAND_                     13500
+     $_NOR_                         33
+     $_NOT_                         86
+     $_OR_                          80
+     $_SDFFCE_PP0P_                 23
+     $_XNOR_                       448
+     $_XOR_                       9830
+     attn_exp2_rom                   1
+
+   Estimated number of transistors:     222664+
+
+=== attn_core ===
+
+   Number of wires:                282
+   Number of wire bits:           2476
+   Number of public wires:          63
+   Number of public wire bits:    2194
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                403
+     $_AND_                         52
+     $_DFFE_PN0P_                  140
+     $_DFF_PN0_                      3
+     $_MUX_                         70
+     $_NAND_                        40
+     $_NOR_                         33
+     $_NOT_                          5
+     $_OR_                          43
+     $_XNOR_                         8
+     $_XOR_                          1
+     $paramod$0f867ca85676f1ee55324975ec305167c02e2d4c\attn_sram_1r1w      1
+     $paramod$54cd49ee8c6d1ae0d7536cc7441d0bf9bfb94d67\attn_sram_1r1w      1
+     $paramod$65d6820f399a3cfd62aba136859ccb334b8942da\attn_sram_row      3
+     $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_normalizer      1
+     $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_score_engine      1
+     $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_softmax_pv      1
+
+   Estimated number of transistors:       1820+
+
+=== attn_exp2_rom ===
+
+   Number of wires:                576
+   Number of wire bits:            598
+   Number of public wires:           2
+   Number of public wire bits:      24
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                590
+     $_AND_                         86
+     $_MUX_                        197
+     $_NAND_                       205
+     $_NOR_                         19
+     $_NOT_                         26
+     $_OR_                          50
+     $_XNOR_                         5
+     $_XOR_                          2
+
+   Estimated number of transistors:       4212
+
+=== design hierarchy ===
+
+   attn_core                         1
+     $paramod$0f867ca85676f1ee55324975ec305167c02e2d4c\attn_sram_1r1w      1
+     $paramod$54cd49ee8c6d1ae0d7536cc7441d0bf9bfb94d67\attn_sram_1r1w      1
+     $paramod$65d6820f399a3cfd62aba136859ccb334b8942da\attn_sram_row      3
+     $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_normalizer      1
+       $paramod$0938a554ebef5c5001d7bcd126818826cbd81f6b\attn_recip_div      1
+     $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_score_engine      1
+     $paramod$ff22387a57eb508c7a55c0e416839c9a2474c669\attn_softmax_pv      1
+       attn_exp2_rom                 1
+
+   Number of wires:             142990
+   Number of wire bits:         228975
+   Number of public wires:        1241
+   Number of public wire bits:   81631
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:             218695
+     $_AND_                      17051
+     $_DFFE_PN0P_                  693
+     $_DFFE_PN1P_                    1
+     $_DFFE_PP_                  72942
+     $_DFF_PN0_                     37
+     $_DFF_PN1_                      1
+     $_MUX_                      71051
+     $_NAND_                     31011
+     $_NOR_                       1146
+     $_NOT_                        531
+     $_OR_                        1776
+     $_SDFFCE_PP0P_                 27
+     $_SDFFCE_PP1P_                 28
+     $_XNOR_                      1315
+     $_XOR_                      21085
+
+   Estimated number of transistors:    1364064+
+

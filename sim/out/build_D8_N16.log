@@ -1,0 +1,3 @@
+$ iverilog -g2012 -o /home/user/attn/sim/out/tb_D8_N16 -s tb_attn_top -P tb_attn_top.D=8 -P tb_attn_top.NMAX=16 /home/user/attn/tb/tb_attn_top.sv /home/user/attn/rtl/attn_axil_top.sv /home/user/attn/rtl/attn_core.sv /home/user/attn/rtl/attn_exp2_rom.sv /home/user/attn/rtl/attn_normalizer.sv /home/user/attn/rtl/attn_recip_div.sv /home/user/attn/rtl/attn_score_engine.sv /home/user/attn/rtl/attn_softmax_pv.sv /home/user/attn/rtl/attn_sram_1r1w.sv /home/user/attn/rtl/attn_sram_row.sv
+
+[exit 0, 0.0s]

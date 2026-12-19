@@ -1,0 +1,3 @@
+$ verilator --lint-only -Wall -Wno-DECLFILENAME -GD=64 -GNMAX=128 --top-module attn_axil_top /home/user/attn/rtl/attn_axil_top.sv /home/user/attn/rtl/attn_core.sv /home/user/attn/rtl/attn_exp2_rom.sv /home/user/attn/rtl/attn_normalizer.sv /home/user/attn/rtl/attn_recip_div.sv /home/user/attn/rtl/attn_score_engine.sv /home/user/attn/rtl/attn_softmax_pv.sv /home/user/attn/rtl/attn_sram_1r1w.sv /home/user/attn/rtl/attn_sram_row.sv
+
+[exit 0, 0.1s]

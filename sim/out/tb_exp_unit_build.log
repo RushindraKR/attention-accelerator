@@ -1,0 +1,21 @@
+$ iverilog -g2012 -Wall -o /home/user/attn/sim/out/tb_exp_unit -s tb_exp_unit /home/user/attn/tb/tb_exp_unit.sv /home/user/attn/rtl/attn_axil_top.sv /home/user/attn/rtl/attn_core.sv /home/user/attn/rtl/attn_exp2_rom.sv /home/user/attn/rtl/attn_normalizer.sv /home/user/attn/rtl/attn_recip_div.sv /home/user/attn/rtl/attn_score_engine.sv /home/user/attn/rtl/attn_softmax_pv.sv /home/user/attn/rtl/attn_sram_1r1w.sv /home/user/attn/rtl/attn_sram_row.sv
+/home/user/attn/rtl/attn_axil_top.sv:24: warning: timescale for attn_axil_top inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_core.sv:22: warning: timescale for attn_core inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_exp2_rom.sv:6: warning: timescale for attn_exp2_rom inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_normalizer.sv:12: warning: timescale for attn_normalizer inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_recip_div.sv:13: warning: timescale for attn_recip_div inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_score_engine.sv:22: warning: timescale for attn_score_engine inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_softmax_pv.sv:31: warning: timescale for attn_softmax_pv inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_sram_1r1w.sv:6: warning: timescale for attn_sram_1r1w inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+/home/user/attn/rtl/attn_sram_row.sv:9: warning: timescale for attn_sram_row inherited from another file.
+/home/user/attn/tb/tb_exp_unit.sv:6: ...: The inherited timescale is here.
+
+[exit 0, 0.0s]

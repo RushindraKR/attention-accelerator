@@ -1,0 +1,6 @@
+VCD info: dumpfile /home/user/attn/sim/out/wave.vcd opened for output.
+[TB] ATTN-X  D=32 NMAX=64  VERSION ok, 2 tests from /home/user/attn/sim/out/vectors_wave
+[TB] test   0  N= 16 causal=0  cycles=   684  PASS
+[TB] test   1  N= 16 causal=1  cycles=   654  PASS
+[TB] *** ALL 2 TESTS PASSED (0 bit errors, 6146 sim cycles) ***
+/home/user/attn/tb/tb_attn_top.sv:220: $finish called at 30730000 (1ps)

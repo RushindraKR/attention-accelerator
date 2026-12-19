@@ -1,0 +1,4 @@
+$ /usr/local/bin/python3 /home/user/attn/model/gen_vectors.py --d 16 --nmax 32 --random 40 --seed 16032 --out /home/user/attn/sim/out/vectors_D16_N32
+generated 56 tests (D=16, NMAX=32) in /home/user/attn/sim/out/vectors_D16_N32
+
+[exit 0, 0.3s]

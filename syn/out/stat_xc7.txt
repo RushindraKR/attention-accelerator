@@ -1,0 +1,34 @@
+
+12. Printing statistics.
+
+=== attn_axil_top ===
+
+   Number of wires:               7828
+   Number of wire bits:          43110
+   Number of public wires:         437
+   Number of public wire bits:   13292
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:              19508
+     BUFG                            1
+     CARRY4                        169
+     DSP48E1                        84
+     FDCE                          870
+     FDPE                            4
+     FDRE                         3886
+     FDSE                           29
+     IBUF                           77
+     INV                           918
+     LUT1                           97
+     LUT2                         1907
+     LUT3                         1666
+     LUT4                          412
+     LUT5                          461
+     LUT6                         7526
+     MUXF7                         470
+     MUXF8                         106
+     OBUF                           42
+     RAM64M                        782
+     RAMB18E1                        1
+

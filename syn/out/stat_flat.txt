@@ -1,0 +1,31 @@
+
+17. Printing statistics.
+
+=== attn_core ===
+
+   Number of wires:             142989
+   Number of wire bits:         228974
+   Number of public wires:        1241
+   Number of public wire bits:   81631
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:             218695
+     $_AND_                      17051
+     $_DFFE_PN0P_                  693
+     $_DFFE_PN1P_                    1
+     $_DFFE_PP_                  72942
+     $_DFF_PN0_                     37
+     $_DFF_PN1_                      1
+     $_MUX_                      71051
+     $_NAND_                     31011
+     $_NOR_                       1146
+     $_NOT_                        531
+     $_OR_                        1776
+     $_SDFFCE_PP0P_                 27
+     $_SDFFCE_PP1P_                 28
+     $_XNOR_                      1315
+     $_XOR_                      21085
+
+   Estimated number of transistors:    1364064+
+

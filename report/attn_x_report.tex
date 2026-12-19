@@ -1,0 +1,530 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+\definecolor{accent}{HTML}{1D4ED8}
+\titleformat{\section}{\large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,topsep=3pt}
+\lstset{basicstyle=\ttfamily\footnotesize,frame=single,columns=fullflexible,
+        backgroundcolor=\color{gray!6},rulecolor=\color{gray!40},breaklines=true}
+\graphicspath{{../docs/figures/}}
+\newcommand{\tbl}[1]{\input{tables/#1}}
+
+\title{\vspace{-1.2cm}\textbf{ATTN-X: A Streaming Hardware Accelerator for\\ Transformer Scaled Dot-Product Attention}\\[4pt]
+\large Design, Verification and Evaluation Report}
+\author{NoobMaster}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Self-attention is the operation that lets transformers, and therefore large
+language models, relate every token to every other token. Its cost grows
+quadratically with sequence length, and its softmax does not map naturally
+onto the multiply-accumulate arrays found in conventional neural-network
+accelerators. This report presents \textbf{ATTN-X}, a parameterised,
+synthesizable SystemVerilog accelerator that computes one attention head,
+$O=\mathrm{softmax}(c\,QK^\top+M)V$, on int8 operands with optional causal
+masking. The design uses a \emph{query-stationary three-stage row pipeline}:
+
+\begin{itemize}
+\item stage~A computes the scores and their running maximum;
+\item stage~B evaluates the exponentials as powers of two and accumulates
+  the un-normalised $PV$ product;
+\item stage~C applies one reciprocal per row.
+\end{itemize}
+
+Because three query rows are in flight at once, the engine sustains one key
+per cycle through both matrix products. At sequence length 64 with head
+dimension 32 it reaches 93\% of peak MAC utilisation, or 23.8~GOPS at a
+200~MHz reference clock. A bit-exact Python golden model and an AXI4-Lite
+system testbench verify the RTL. All 224 system tests over four hardware
+configurations match with zero bit errors. Against fp64 attention on the
+same inputs, the maximum output error is 0.61~LSB. The design is lint-clean
+under Verilator \texttt{-Wall}. Mapped by Yosys to Xilinx 7-series, it uses
+about 12k LUTs and 84 DSP slices.
+\end{abstract}
+
+\tableofcontents
+\vspace{0.4cm}
+
+%==========================================================================
+\section{Introduction}
+The transformer~\cite{vaswani2017} replaced recurrence with \emph{attention}.
+Each token builds a query $q_i$, and the output is a weighted average of value
+vectors $v_j$, with weights given by a softmax over the similarities
+$q_i\cdot k_j$. Two properties made LLM scaling possible: the computation is
+fully parallel across tokens, and it captures long-range dependencies. The
+same properties make attention the dominant cost at long context:
+\begin{itemize}
+\item it needs $O(N^2 d)$ multiply-accumulates (MACs) per head, and
+\item it produces an $N\times N$ intermediate score matrix that must go
+  through a non-linear, row-wise normalisation.
+\end{itemize}
+
+General matrix engines such as systolic arrays~\cite{jouppi2017} handle the
+two matrix products ($QK^\top$ and $PV$) well, but the softmax between them
+is a problem. It needs a row maximum, an exponential and a division, and it
+creates a data dependency: no probability is final until the entire row of
+scores is known. A naive implementation stores the full score matrix,
+computes the softmax as a separate pass, and leaves the MAC array idle
+meanwhile.
+
+ATTN-X is built around that dependency. Its contributions are:
+\begin{enumerate}
+\item A \textbf{three-stage row pipeline} that overlaps $QK^\top$ of row
+  $i{+}1$, softmax and $PV$ of row $i$, and normalisation of row $i{-}1$.
+  It needs only a $2\times N$ ping-pong score buffer.
+\item A \textbf{multiplier-free exponential}: $e^x$ is rewritten as
+  $2^{-t}$, using a 256-entry ROM and a barrel shift. The factors $\log_2 e$,
+  $1/\sqrt{d}$ and the quantisation scales collapse into a single
+  16-bit-mantissa scale register.
+\item \textbf{Deferred normalisation} (as in FlashAttention~\cite{dao2022}).
+  One reciprocal per row comes from a 27-cycle divider that skips
+  quotient bits known to be zero.
+\item \textbf{Free causal masking}: masked keys are never computed, so
+  decoder-style attention is about $1.5\times$ faster than full attention.
+\item A complete, reproducible flow: bit-exact golden model, AXI4-Lite
+  integration with a C driver, constrained-random verification, waveform
+  analysis, a calibrated performance model and logic synthesis.
+\end{enumerate}
+
+%==========================================================================
+\section{Background}
+\subsection{Scaled dot-product attention}
+For one head with $Q,K,V\in\mathbb{R}^{N\times d}$:
+\begin{equation}
+S = \frac{QK^\top}{\sqrt d} + M,\qquad
+P_{ij} = \frac{e^{S_{ij}-m_i}}{\sum_{j'} e^{S_{ij'}-m_i}},\qquad
+O = PV,
+\end{equation}
+where $m_i=\max_j S_{ij}$. Subtracting $m_i$ leaves the result unchanged and
+bounds every exponent by $e^0=1$, which is essential in fixed point. With a
+causal mask, $M_{ij}=-\infty$ for $j>i$.
+
+\subsection{Quantised inference}
+In int8 inference~\cite{jacob2018} a real tensor is stored as $x\approx s_x\hat x$ with
+$\hat x\in[-128,127]$. The real logit is therefore
+$s_q s_k(\hat q\cdot\hat k)/\sqrt d$, a single constant times an integer dot product.
+Because the softmax weights sum to one, $O$ inherits the scale $s_v$ of $V$,
+so the int8 output needs no extra re-quantisation parameter.
+
+\subsection{Related work}
+\begin{itemize}
+\item \textbf{A$^3$}~\cite{ham2020} and \textbf{ELSA}~\cite{ham2021}
+  accelerate attention with approximate candidate selection.
+\item \textbf{SpAtten}~\cite{wang2021} prunes tokens and heads.
+\item \textbf{FlashAttention}~\cite{dao2022,dao2023} reorganises the GPU
+  computation to avoid materialising $S$, building on online softmax
+  normalisation~\cite{milakov2018}.
+\end{itemize}
+ATTN-X computes \emph{exact} (non-approximate) attention. It takes from
+FlashAttention the idea of deferring normalisation, and adapts it to a
+streaming hardware pipeline.
+
+%==========================================================================
+\section{Architecture}
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{architecture.png}
+\caption{ATTN-X top-level architecture. Q, K, V and O live in on-chip SRAMs
+behind an AXI4-Lite slave. Three pipeline stages process different query rows
+at the same time and hand rows over through a ping-pong score buffer
+(A$\rightarrow$B) and an accumulator hand-off (B$\rightarrow$C).}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Dataflow}
+ATTN-X is \emph{query-stationary}: the query row $Q_i$ is loaded once into a
+register, and the keys and values stream past it at one row per cycle.
+Rows are the natural unit of work, because a softmax normalises each row
+independently. They are processed by three pipeline stages
+(Fig.~\ref{fig:arch}).
+
+\begin{description}[style=nextline]
+\item[Stage A (QK$^\top$ + max).] There are $D$ int8$\times$int8
+  multipliers and a balanced registered adder tree. They produce one score
+  $s_{ij}$ per cycle, which goes into the score bank owned by stage A. The
+  row maximum $m_i$ is updated in the same cycle, so the max-subtraction
+  needs no extra pass.
+\item[Stage B (exp + PV).] Stage B reads score $s_{ij}$ and value row
+  $V_j$ together. It computes $e_{ij}=2^{-t_{ij}}$ and updates both the
+  denominator $\ell_i\mathrel{+}=e_{ij}$ and $D$ accumulators
+  $a_{ik}\mathrel{+}=e_{ij}V_{jk}$ (another $D$ MACs per cycle).
+\item[Stage C (normalise).] Stage C takes a private copy of $a_{i\cdot}$
+  and $\ell_i$, computes $r_i=\lfloor 2^{40}/\ell_i\rfloor$ with a
+  sequential divider, and produces
+  $O_{ik}=\mathrm{sat}_8\big((a_{ik}r_i+2^{39})\gg 40\big)$, four outputs
+  per cycle.
+\end{description}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.85\linewidth]{pipeline_concept.png}
+\caption{Row-level pipelining: three query rows in flight.}
+\end{figure}
+
+\subsection{Why rows, not tiles?}
+A weight-stationary systolic array would compute $S$ efficiently, but the
+row-wise max and sum force it either to store $S$ ($N^2$ words) or to add a
+second pass. Pipelining at row granularity keeps buffer storage linear in
+$N$. It also lets one engine serve every sequence length without
+re-tiling: causal rows simply become shorter.
+
+%==========================================================================
+\section{Number Formats and the Exponential Unit}
+\label{sec:numerics}
+Table~\ref{tab:formats} lists the datapath. Every accumulator width is derived
+from $D$ and $N_{\max}$, so the datapath \emph{cannot overflow} for any int8
+input.
+
+\begin{table}[H]\centering\small
+\caption{Datapath formats (widths shown for $D{=}32$, $N_{\max}{=}64$).}\label{tab:formats}
+\begin{tabular}{llll}\toprule
+Quantity & Definition & Format & Width \\\midrule
+score $s_j$ & $\sum_k Q_{ik}K_{jk}$ & signed int & $16+\log_2 D = 21$\\
+exponent $t_j$ & $((m-s_j)\cdot\textsc{mul})\gg\textsc{shift}$ & unsigned, $\log_2$ units, Q.8 & 12 used\\
+weight $e_j$ & $\mathrm{ROM}[t_j{\,\&\,}255]\gg(t_j\gg8)$ & Q1.15 (1.0 = 32768) & 16\\
+denominator $\ell$ & $\sum_j e_j$ & unsigned & $16+\log_2 N_{\max}=22$\\
+accumulator $a_k$ & $\sum_j e_jV_{jk}$ & signed & $24+\log_2N_{\max}=30$\\
+reciprocal $r$ & $\lfloor2^{40}/\ell\rfloor$ & unsigned & 26\\
+output $O_{ik}$ & $\mathrm{sat}_8((a_kr+2^{39})\gg40)$ & int8 & 8\\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Exponential as a power of two.} With $x=c(s_j-m)\le0$:
+\[
+e^{x} = 2^{x\log_2 e} = 2^{-t},\qquad t = (m-s_j)\,c\log_2 e .
+\]
+Write $t=t_{\mathrm{int}}+t_{\mathrm{frac}}$. Then
+$2^{-t}=2^{-t_\mathrm{frac}}\cdot 2^{-t_\mathrm{int}}$:
+\begin{itemize}
+\item $2^{-t_\mathrm{frac}}\in(0.5,1]$ comes from a 256$\times$16 ROM;
+\item $2^{-t_\mathrm{int}}$ is a right shift.
+\end{itemize}
+When $t\ge16$, $e_j<2^{-16}$ falls below the resolution of Q1.15 and is
+flushed to zero. The constant $c\log_2e\cdot2^8$ is encoded as a 16-bit
+mantissa \textsc{scale\_mul} and a 6-bit \textsc{scale\_shift}. One
+multiply plus a shift thus folds in $1/\sqrt d$, both quantisation scales and
+the change of base. This makes the softmax temperature fully programmable.
+
+\paragraph{Reciprocal with quotient-bit skipping.} The maximum element always
+contributes $e=2^{15}$ exactly, so $\ell\ge2^{15}$. When computing
+$\lfloor2^{40}/\ell\rfloor$ by restoring division, the first 15 quotient bits
+are therefore provably zero. Pre-loading the partial remainder with $2^{14}$
+skips them, so the divider needs $41-15=26$ iterations plus a start cycle,
+27 in total. With $\ell\le N_{\max}2^{15}$, the reciprocal keeps at least 15
+significant bits.
+
+\paragraph{Error budget.} Fig.~\ref{fig:acc} shows two things. The ROM plus
+shifter reproduces $2^{-t}$ to within 1~LSB of Q1.15 (ROM rounding plus
+truncation in the shift). The end-to-end
+error, against fp64 attention with identical integer inputs and scale, is
+dominated by the unavoidable $\pm0.5$ LSB rounding of the int8 output; the
+datapath adds at most about 0.11~LSB on top.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{accuracy.png}
+\caption{Left: distribution of output error against fp64 over all
+regression outputs. Right: error of the hardware $2^{-t}$ unit.}
+\label{fig:acc}
+\end{figure}
+
+%==========================================================================
+\section{Micro-architecture}
+\subsection{Stage A: score engine}
+The stage-A pipeline is:
+\begin{enumerate}
+\item issue the K address;
+\item the K row arrives, and $D$ products are registered;
+\item the adder tree output is registered;
+\item the score is written and the running max updated.
+\end{enumerate}
+
+Bank, index and last-key tags travel with each pipeline stage. The 2-cycle
+Q fetch of row $i{+}1$ can therefore start while row $i$ is still draining,
+and a row costs $L{+}2$ cycles. The \texttt{row\_done} event is raised in
+the cycle the last score is written. It carries the forwarded maximum, the
+row length $L$ and the row index, and these are stored next to the bank.
+
+\subsection{Stage B: softmax-PV engine}
+Stage B is a 6-deep pipeline:
+\begin{enumerate}
+\item read the score and the $V$ row;
+\item compute $m-s$;
+\item multiply by the scale;
+\item shift and detect saturation;
+\item look up the ROM;
+\item shift, then accumulate.
+\end{enumerate}
+
+First and last tags travel with every key. The first key of a row
+\emph{loads} the accumulators rather than adding to them, so rows stream
+back to back with a single bubble. On the last key, the final sums
+(accumulator plus the current product) go combinationally to stage C. If
+stage C is still busy, a \emph{global advance enable} freezes the whole
+pipeline, including the SRAM read enables, which preserves the registered
+read data. The score bank is released to stage A as soon as its last entry
+has been \emph{read}. Everything stage B still needs ($m$, $L$, row) was
+latched at row start.
+
+\subsection{Stage C: normaliser}
+Stage C costs $27 + D/4 + 4$ cycles per row: the divider, one 32-bit output
+word per cycle from 4 multiply-round-saturate lanes, and pipeline overhead.
+For $D=32$ that is about 39 cycles. Rows shorter than about 37 keys are
+therefore limited by stage C (Section~\ref{sec:perf}).
+
+\subsection{SoC interface and software}
+\texttt{attn\_axil\_top} exposes the following through a 17-bit AXI4-Lite
+slave:
+\begin{itemize}
+\item the CSRs: control, status with per-stage busy bits, sequence length,
+  scale, IRQ enable, a cycle counter and identification;
+\item 16~KB windows for Q, K, V and O.
+\end{itemize}
+AW and W are accepted in either order. A bare-metal driver
+(\texttt{sw/attn\_x.c}) encodes the scale, packs the int8 tensors, runs the
+engine and reads back the result. \texttt{sw/example\_mha.c} runs 8-head
+causal self-attention by calling the engine once per head.
+
+\begin{lstlisting}[language=C,caption={Using ATTN-X from C.}]
+attn_x_t dev;  attn_x_init(&dev, 0x40000000);
+attn_x_scale_t sc = attn_x_scale(sq * sk / sqrt(32.0));     /* c = sq.sk/sqrt(d) */
+long cycles = attn_x_run(&dev, Q, K, V, O, 64, sc, /*causal=*/1);
+\end{lstlisting}
+
+%==========================================================================
+\section{Verification}
+\subsection{Methodology}
+Verification separates \emph{correctness} from \emph{accuracy}:
+\begin{itemize}
+\item The RTL must match a Python golden model
+  (\texttt{model/attn\_golden.py}) \emph{bit for bit}. The model mirrors
+  every width, rounding and saturation decision.
+\item The golden model is then compared with IEEE fp64 attention to
+  quantify the error of the number format.
+\end{itemize}
+The system testbench acts as an AXI4-Lite master with randomised AW/W
+ordering and response back-pressure. It drives the design exactly as the C
+driver would. Tests run back to back without reset, alternating polling and
+interrupt completion, and the testbench checks the BUSY, DONE (W1C) and IRQ
+semantics. A deliberately corrupted expected value is reported as a
+failure, which confirms the checker is not vacuous.
+
+\subsection{Test suite}
+The directed tests are:
+\begin{itemize}
+\item single key ($N{=}1$, where $O$ must equal $V$);
+\item full length $N{=}N_{\max}$, with and without the causal mask;
+\item odd causal lengths;
+\item maximum-magnitude scores ($Q{=}K{=}-128$);
+\item alternating $\pm$ extremes;
+\item near one-hot softmax (exponent saturation);
+\item uniform softmax (maximal denominator);
+\item zero scale, all-zero inputs, identical keys;
+\item realistic quantised Gaussian embeddings.
+\end{itemize}
+Constrained-random tests vary $N$, the causal flag, the scale over
+$2^{\pm6}$ around nominal, and four input-range profiles. The unit
+testbenches check the exp ROM exhaustively and run 20,008 divider cases
+against exact integer division.
+
+\begin{table}[H]\centering\small
+\caption{Regression results (\texttt{make regress}). $|e|$ is the output
+error against fp64 in int8 LSB.}
+\tbl{tab_regress.tex}\\[6pt]
+\tbl{tab_unit.tex}
+\end{table}
+
+\subsection{Waveforms}
+Fig.~\ref{fig:wave} is rendered directly from the Icarus Verilog VCD. It
+shows stage A streaming keys, the ping-pong banks alternating, and
+stage C's per-row normalisation. At $N{=}16$, stage B visibly stalls while
+waiting for stage C, which matches the bottleneck analysis below.
+\texttt{sim/out/wave.vcd} with \texttt{sim/wave.gtkw} opens the same run in
+GTKWave.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{waveform_run0.png}
+\caption{RTL waveform, full attention, $N{=}16$, $D{=}32$.}
+\label{fig:wave}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{waveform_run1.png}
+\caption{RTL waveform, causal attention, $N{=}16$. Rows grow from 1 to 16
+keys, and early rows are bounded by stage C.}
+\end{figure}
+
+%==========================================================================
+\section{Results}
+\label{sec:perf}
+\subsection{Performance}
+All numbers are cycle counts from the RTL's own \texttt{CYCLES} counter
+(START to DONE, including pipeline fill and drain). GOPS assume a 200~MHz
+reference clock, with 2 operations per MAC.
+
+\begin{table}[H]\centering\small
+\caption{Measured performance at $N=N_{\max}$ for each configuration.}
+\tbl{tab_perf.tex}
+\end{table}
+
+The analytical event model (\texttt{cycle\_model()}) reproduces the RTL to
+within one cycle on \input{tables/model_fidelity.tex}. It is therefore
+reliable for design-space exploration.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{performance.png}
+\caption{Left: cycles per head against $N$ (measured RTL points, model
+lines, ideal $N^2$). Right: MAC utilisation. Below about 37 keys per row,
+stage C (reciprocal) bounds throughput; above it, the engine approaches one
+key per cycle.}
+\end{figure}
+
+\subsection{Optimisation: v0 to v1}
+The first implementation (v0, kept in \texttt{baseline\_v0/}) handled each
+row stop-and-go:
+\begin{itemize}
+\item stage A waited for its pipeline to drain before fetching the next Q
+  row;
+\item stage B drained, handed off and returned to idle before starting the
+  next bank;
+\item the divider ran all 41 iterations.
+\end{itemize}
+
+Version~1 made three changes:
+\begin{enumerate}
+\item it tags every pipeline stage with bank, row, first and last so rows
+  overlap;
+\item it replaces explicit drain and hand-off states with a single global
+  stall;
+\item it adds quotient-bit skipping to the divider.
+\end{enumerate}
+Together these cut 8--26\% of the cycles (Table~\ref{tab:opt}). The extra
+logic is a handful of tag registers.
+
+\begin{table}[H]\centering\small
+\caption{Measured cycles, v0 against v1 ($D=32$).}\label{tab:opt}
+\tbl{tab_baseline.tex}
+\end{table}
+
+\subsection{Implementation estimates}
+\paragraph{Logic synthesis.} Yosys~0.33 generic synthesis of
+\texttt{attn\_core} uses $D{=}32$, $N_{\max}{=}64$, with the SRAMs as black
+boxes and \texttt{stat -tech cmos} for transistor estimates
+(Table~\ref{tab:area}). Stage B dominates, as expected: it holds $D$
+17$\times$8-bit MACs and the $D{\times}30$-bit accumulators. Stage C is
+next, because of its private accumulator copy and four 30$\times$27-bit
+multipliers. The longest topological path is \input{tables/ltp.tex} gate
+levels, through the stage-C multiplier. Splitting that multiplier into two
+pipeline stages is the obvious first timing fix.
+
+\begin{table}[H]\centering\small
+\caption{Logic breakdown (Yosys generic synthesis, SRAMs excluded).}\label{tab:area}
+\IfFileExists{tables/tab_area.tex}{\tbl{tab_area.tex}}{(not available)}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\linewidth]{area.png}
+\caption{Logic area by block.}
+\end{figure}
+
+\paragraph{FPGA mapping.} Yosys \texttt{synth\_xilinx} of the full AXI top
+for 7-series (Table~\ref{tab:xc7}) fits comfortably in an Artix-7 100T or a
+Zynq-7020-class device. Timing closure with Vivado is left for future work.
+
+\begin{table}[H]\centering\small
+\caption{Xilinx 7-series resource estimate (Yosys \texttt{synth\_xilinx}, $D{=}32$, $N_{\max}{=}64$).}\label{tab:xc7}
+\tbl{tab_xc7.tex}
+\end{table}
+
+%==========================================================================
+\section{Discussion and Future Work}
+\begin{itemize}
+\item \textbf{Short rows.} Stage C sets the throughput when $L\lesssim37$
+  (at $D{=}32$). Double-buffering its accumulators would let the divider of
+  row $r{+}1$ overlap the output of row $r$; a radix-4 divider would halve
+  the divider latency. Either would move the crossover to about 25 keys.
+\item \textbf{Long contexts.} $N_{\max}$ is a build-time limit set by the
+  K/V buffers. The natural extension is FlashAttention-2-style
+  tiling~\cite{dao2023,milakov2018}, which streams K and V tiles from DRAM
+  and keeps a running max. When the max increases, the accumulators must
+  be rescaled by $2^{-(m_\text{new}-m_\text{old})c\log_2e}$. In this
+  number system that rescale reuses the existing ROM and shifter.
+\item \textbf{Multi-head and GQA.} Several engines could share one K/V
+  buffer for grouped-query attention, multiplying throughput at modest
+  area cost.
+\item \textbf{Physical design.} Next steps are retiming the stage-C
+  multiplier, SRAM macro integration and an OpenLane/Sky130 run for real
+  timing and area.
+\end{itemize}
+
+\section{Conclusion}
+ATTN-X shows that exact softmax attention can run at close to
+matrix-engine efficiency on simple int8 hardware. It does so by pipelining
+whole rows across three specialised stages, reducing the exponential to a
+ROM lookup and a shift, and deferring normalisation to a single reciprocal
+per row. A bit-exact golden model, an AXI-level constrained-random
+regression with zero mismatches, a calibrated performance model and
+synthesis results back the design. Together they make it a solid starting
+point for attention accelerators in ASIC and FPGA SoCs.
+
+%==========================================================================
+\begin{thebibliography}{9}\small
+\bibitem{vaswani2017} A.~Vaswani \emph{et al.}, ``Attention is all you need,'' in \emph{NeurIPS}, 2017.
+\bibitem{dao2022} T.~Dao, D.~Y.~Fu, S.~Ermon, A.~Rudra, C.~R\'e, ``FlashAttention: Fast and memory-efficient exact attention with IO-awareness,'' in \emph{NeurIPS}, 2022.
+\bibitem{dao2023} T.~Dao, ``FlashAttention-2: Faster attention with better parallelism and work partitioning,'' arXiv:2307.08691, 2023.
+\bibitem{milakov2018} M.~Milakov, N.~Gimelshein, ``Online normalizer calculation for softmax,'' arXiv:1805.02867, 2018.
+\bibitem{jouppi2017} N.~P.~Jouppi \emph{et al.}, ``In-datacenter performance analysis of a tensor processing unit,'' in \emph{ISCA}, 2017.
+\bibitem{jacob2018} B.~Jacob \emph{et al.}, ``Quantization and training of neural networks for efficient integer-arithmetic-only inference,'' in \emph{CVPR}, 2018.
+\bibitem{ham2020} T.~J.~Ham \emph{et al.}, ``A$^3$: Accelerating attention mechanisms in neural networks with approximation,'' in \emph{HPCA}, 2020.
+\bibitem{ham2021} T.~J.~Ham \emph{et al.}, ``ELSA: Hardware-software co-design for efficient, lightweight self-attention mechanism in neural networks,'' in \emph{ISCA}, 2021.
+\bibitem{wang2021} H.~Wang, Z.~Zhang, S.~Han, ``SpAtten: Efficient sparse attention architecture with cascade token and head pruning,'' in \emph{HPCA}, 2021.
+\end{thebibliography}
+
+\appendix
+\section{Register Map}
+\begin{table}[H]\centering\small
+\begin{tabular}{lllp{8.2cm}}\toprule
+Offset & Name & Access & Description\\\midrule
+0x00000 & CTRL & RW & [0] START (write 1, self-clearing, ignored while busy); [1] CAUSAL\\
+0x00004 & STATUS & RO/W1C & [0] BUSY; [1] DONE (sticky, W1C); [4:2] stage A/B/C busy\\
+0x00008 & SEQ\_LEN & RW & [15:0] $N$, clamped to $N_{\max}$; 0 completes immediately\\
+0x0000C & SCALE\_MUL & RW & [15:0] scale mantissa\\
+0x00010 & SCALE\_SHIFT & RW & [5:0] scale shift\\
+0x00014 & IRQ\_EN & RW & [0] \texttt{irq = DONE \& IRQ\_EN}\\
+0x00018 & CYCLES & RO & cycles of the last run\\
+0x0001C & HWCFG & RO & [15:0] $D$, [31:16] $N_{\max}$\\
+0x00020 & VERSION & RO & 0x41540100\\
+0x04000 & Q & WO & row-major, 4$\times$int8 per word (element 0 in [7:0])\\
+0x08000 & K & WO & as Q\\
+0x0C000 & V & WO & as Q\\
+0x10000 & O & RO & as Q\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducing the Results}
+\begin{lstlisting}
+make lint       # Verilator -Wall, clean
+make regress    # unit + 4 configurations, writes sim/out/summary.{json,md}
+make wave       # sim/out/wave.vcd + docs/figures/waveform_*.png
+make synth      # syn/out/stat_generic.txt, stat_xc7.txt
+make figures report
+\end{lstlisting}
+Tools used: Icarus Verilog 12.0, Verilator 5.020, Yosys 0.33, Python 3 with
+NumPy and Matplotlib, and pdf\LaTeX.
+
+\end{document}

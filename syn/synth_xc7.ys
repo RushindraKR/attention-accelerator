@@ -1,0 +1,5 @@
+# FPGA mapping estimate: Xilinx 7-series (LUT6 / FF / DSP48E1 / RAMB), D=32 NMAX=64.
+read_verilog -sv ../rtl/attn_exp2_rom.sv ../rtl/attn_sram_row.sv ../rtl/attn_sram_1r1w.sv ../rtl/attn_recip_div.sv ../rtl/attn_score_engine.sv ../rtl/attn_softmax_pv.sv ../rtl/attn_normalizer.sv ../rtl/attn_core.sv ../rtl/attn_axil_top.sv
+chparam -set D 32 -set NMAX 64 attn_axil_top
+synth_xilinx -top attn_axil_top -family xc7 -flatten
+tee -o out/stat_xc7.txt stat

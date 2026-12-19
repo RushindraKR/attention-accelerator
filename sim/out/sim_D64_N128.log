@@ -1,0 +1,52 @@
+$ vvp -n /home/user/attn/sim/out/tb_D64_N128 +VEC=/home/user/attn/sim/out/vectors_D64_N128 +RESULTS=/home/user/attn/sim/out/results_D64_N128.csv +SEED=64
+[TB] ATTN-X  D=64 NMAX=128  VERSION ok, 46 tests from /home/user/attn/sim/out/vectors_D64_N128
+[TB] test   0  N= 16 causal=0  cycles=   812  PASS
+[TB] test   1  N=128 causal=0  cycles= 16952  PASS
+[TB] test   2  N=128 causal=1  cycles=  9684  PASS
+[TB] test   3  N=  1 causal=0  cycles=    62  PASS
+[TB] test   4  N=  7 causal=1  cycles=   350  PASS
+[TB] test   5  N= 12 causal=0  cycles=   612  PASS
+[TB] test   6  N= 12 causal=0  cycles=   612  PASS
+[TB] test   7  N= 32 causal=0  cycles=  1612  PASS
+[TB] test   8  N= 32 causal=0  cycles=  1612  PASS
+[TB] test   9  N= 32 causal=0  cycles=  1612  PASS
+[TB] test  10  N= 32 causal=0  cycles=  1612  PASS
+[TB] test  11  N= 32 causal=0  cycles=  1612  PASS
+[TB] test  12  N=128 causal=0  cycles= 16952  PASS
+[TB] test  13  N=128 causal=1  cycles=  9684  PASS
+[TB] test  14  N=  8 causal=0  cycles=   412  PASS
+[TB] test  15  N= 10 causal=0  cycles=   512  PASS
+[TB] test  16  N= 58 causal=1  cycles=  2894  PASS
+[TB] test  17  N= 56 causal=1  cycles=  2772  PASS
+[TB] test  18  N=101 causal=1  cycles=  6485  PASS
+[TB] test  19  N= 57 causal=0  cycles=  3534  PASS
+[TB] test  20  N= 42 causal=1  cycles=  2030  PASS
+[TB] test  21  N= 64 causal=0  cycles=  4408  PASS
+[TB] test  22  N= 87 causal=1  cycles=  5113  PASS
+[TB] test  23  N= 13 causal=0  cycles=   662  PASS
+[TB] test  24  N=107 causal=1  cycles=  7133  PASS
+[TB] test  25  N= 47 causal=1  cycles=  2273  PASS
+[TB] test  26  N= 45 causal=1  cycles=  2174  PASS
+[TB] test  27  N= 35 causal=1  cycles=  1694  PASS
+[TB] test  28  N=102 causal=1  cycles=  6590  PASS
+[TB] test  29  N=116 causal=0  cycles= 13976  PASS
+[TB] test  30  N= 62 causal=1  cycles=  3150  PASS
+[TB] test  31  N= 10 causal=1  cycles=   494  PASS
+[TB] test  32  N= 97 causal=1  cycles=  6073  PASS
+[TB] test  33  N= 63 causal=1  cycles=  3217  PASS
+[TB] test  34  N= 93 causal=0  cycles=  9078  PASS
+[TB] test  35  N=111 causal=0  cycles= 12822  PASS
+[TB] test  36  N=128 causal=0  cycles= 16952  PASS
+[TB] test  37  N=108 causal=0  cycles= 12152  PASS
+[TB] test  38  N= 40 causal=1  cycles=  1934  PASS
+[TB] test  39  N= 57 causal=0  cycles=  3534  PASS
+[TB] test  40  N= 76 causal=0  cycles=  6136  PASS
+[TB] test  41  N=102 causal=1  cycles=  6590  PASS
+[TB] test  42  N=106 causal=1  cycles=  7022  PASS
+[TB] test  43  N= 35 causal=1  cycles=  1694  PASS
+[TB] test  44  N= 81 causal=0  cycles=  6942  PASS
+[TB] test  45  N=101 causal=0  cycles= 10662  PASS
+[TB] *** ALL 46 TESTS PASSED (0 bit errors, 1099340 sim cycles) ***
+/home/user/attn/tb/tb_attn_top.sv:220: $finish called at 5496700000 (1ps)
+
+[exit 0, 222.1s]

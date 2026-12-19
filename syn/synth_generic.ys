@@ -1,0 +1,14 @@
+# Generic (technology-independent) synthesis of the ATTN-X core, D=32 NMAX=64.
+# SRAMs are black-boxed (they map to SRAM macros / BRAMs in a real flow).
+read_verilog -sv sram_stubs.sv
+read_verilog -sv ../rtl/attn_exp2_rom.sv ../rtl/attn_recip_div.sv ../rtl/attn_score_engine.sv ../rtl/attn_softmax_pv.sv ../rtl/attn_normalizer.sv ../rtl/attn_core.sv
+chparam -set D 32 -set NMAX 64 attn_core
+hierarchy -top attn_core
+synth -top attn_core
+abc -g AND,NAND,OR,NOR,XOR,XNOR,MUX
+opt_clean
+tee -o out/stat_generic.txt stat -tech cmos
+flatten
+opt_clean
+tee -o out/stat_flat.txt stat -tech cmos
+tee -o out/ltp.txt ltp -noff

@@ -1,0 +1,5 @@
+$ vvp -n /home/user/attn/sim/out/tb_recip_div
+tb_recip_div: 20008/20008 divisions PASS (latency 27 cycles)
+/home/user/attn/tb/tb_recip_div.sv:41: $finish called at 1120454000 (1ps)
+
+[exit 0, 1.1s]
